@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stardust Expedition — a tiny deck-building card game</title>
+<style>
+  :root{--bg:#0b1026;--panel:#171d3d;--panel2:#202750;--ink:#f4f1e6;--muted:#aab3d6;--gold:#f2c14e;--rose:#ef6f8f;--mint:#63d6be;--violet:#9b8cff}
+  *{box-sizing:border-box} body{margin:0;font-family:Georgia,'Times New Roman',serif;background:radial-gradient(1000px 600px at 20% -10%,#2b3670 0,transparent 60%),radial-gradient(900px 500px at 110% 10%,#4a2b5e 0,transparent 55%),var(--bg);color:var(--ink);min-height:100vh}
+  .wrap{max-width:1060px;margin:0 auto;padding:22px 16px 40px}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+  h1{margin:0;font-size:clamp(30px,5vw,52px);letter-spacing:.5px} h1 span{color:var(--gold)}
+  .sub{color:var(--muted);margin-top:6px;max-width:620px;line-height:1.45}
+  .hud{display:flex;gap:10px;flex-wrap:wrap}
+  .pill{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:8px 14px;font-size:15px}
+  .pill b{color:var(--gold)}
+  .board{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+  @media(max-width:760px){.board{grid-template-columns:1fr}}
+  .side{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:18px;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+  .side h2{margin:0 0 4px;font-size:22px}.side .role{color:var(--muted);font-size:14px;margin-bottom:12px}
+  .bar{height:14px;background:rgba(0,0,0,.4);border-radius:999px;overflow:hidden;border:1px solid rgba(255,255,255,.12)}
+  .fill{height:100%;transition:width .45s ease}
+  #php{background:linear-gradient(90deg,var(--mint),#b8f1c9)} #ehp{background:linear-gradient(90deg,var(--rose),#ffb3c2)}
+  .stats{display:flex;gap:14px;margin-top:10px;color:var(--muted);flex-wrap:wrap}.stats b{color:var(--ink)}
+  .intent{margin-top:12px;background:rgba(0,0,0,.25);border:1px dashed rgba(255,255,255,.25);border-radius:12px;padding:10px 12px;min-height:44px}
+  .hand{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:18px}
+  .card{cursor:pointer;border-radius:16px;padding:14px;min-height:168px;border:1px solid rgba(255,255,255,.18);background:linear-gradient(165deg,#fff8e7,#f3dfae);color:#2b2110;transition:transform .15s ease,box-shadow .15s ease;position:relative;text-align:left;font-family:inherit}
+  .card:hover:not(:disabled){transform:translateY(-6px) rotate(-.5deg);box-shadow:0 16px 30px rgba(0,0,0,.4)}
+  .card:disabled{opacity:.45;cursor:not-allowed}
+  .card .cost{position:absolute;top:10px;right:10px;background:var(--violet);color:#fff;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:bold}
+  .card .icon{font-size:34px}.card h3{margin:8px 0 6px;font-size:18px}.card p{margin:0;line-height:1.4;font-size:14px;color:#5a4a28}
+  .card.atk{background:linear-gradient(165deg,#ffe9ec,#ffc9d4)} .card.def{background:linear-gradient(165deg,#e2fbf3,#bfe9d8)} .card.skill{background:linear-gradient(165deg,#ece9ff,#cfc6ff)}
+  .controls{display:flex;gap:12px;margin-top:18px;flex-wrap:wrap;align-items:center}
+  button.action{background:var(--gold);color:#2b2110;border:0;border-radius:999px;padding:13px 24px;font-size:16px;font-weight:bold;cursor:pointer;font-family:inherit}
+  button.ghost{background:transparent;color:var(--ink);border:1px solid rgba(255,255,255,.35)}
+  .log{margin-top:18px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px 16px;min-height:92px;line-height:1.55;color:#e8e4d4}
+  .log div{opacity:.95}.log div:first-child{color:var(--gold)}
+  .banner{display:none;margin-top:18px;border-radius:16px;padding:18px;text-align:center;font-size:20px;background:linear-gradient(90deg,#3a2b63,#173d3a);border:1px solid rgba(255,255,255,.2)}
+  footer{color:var(--muted);margin-top:22px;font-size:14px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Stardust <span>Expedition</span></h1>
+      <div class="sub">A tiny deck-building duel among the stars. Spend energy, read the enemy's intent, and survive five increasingly rude guardians. Every victory lets you draft a new card into your deck.</div>
+    </div>
+    <div class="hud">
+      <div class="pill">Round <b id="round">1 / 5</b></div>
+      <div class="pill">Energy <b id="energy">3</b></div>
+      <div class="pill">Deck <b id="deckn">10</b></div>
+    </div>
+  </header>
+
+  <div class="board">
+    <section class="side">
+      <h2>✦ You, the Cartographer</h2><div class="role">Mapmaker of forgotten constellations</div>
+      <div class="bar"><div class="fill" id="php" style="width:100%"></div></div>
+      <div class="stats"><span>HP <b id="phpt">42 / 42</b></span><span>Block <b id="pblock">0</b></span><span>Strength <b id="pstr">0</b></span></div>
+      <div class="intent" id="tip">Tip: Block vanishes at the start of your turn. Plan around the guardian's intent.</div>
+    </section>
+    <section class="side">
+      <h2 id="ename">☄ Comet Warden</h2><div class="role" id="erole">Guardian of the first gate</div>
+      <div class="bar"><div class="fill" id="ehp" style="width:100%"></div></div>
+      <div class="stats"><span>HP <b id="ehpt">30 / 30</b></span><span>Block <b id="eblock">0</b></span></div>
+      <div class="intent" id="intent">Intent: …</div>
+    </section>
+  </div>
+
+  <div class="banner" id="banner"></div>
+  <div class="hand" id="hand"></div>
+
+  <div class="controls">
+    <button class="action" id="end">End turn →</button>
+    <button class="action ghost" id="restart">Restart expedition</button>
+  </div>
+
+  <div class="log" id="log"></div>
+  <footer>How to play: click a card to play it if you have enough energy. After each guardian falls, pick 1 of 3 reward cards to grow your deck. Beat all five guardians to chart the final constellation. Built as a single self-contained HTML file — no dependencies, works offline.</footer>
+</div>
+
+<script>
+const CARDS = {
+  strike:{name:'Star Strike',icon:'✦',type:'atk',cost:1,text:'Deal 6 damage.',play:s=>damage(s,6)},
+  heavy:{name:'Meteor Fall',icon:'☄',type:'atk',cost:2,text:'Deal 13 damage.',play:s=>damage(s,13)},
+  guard:{name:'Nebula Guard',icon:'◐',type:'def',cost:1,text:'Gain 7 block.',play:s=>{s.p.block+=7;log('Nebula Guard: +7 block.')}},
+  aegis:{name:'Aegis of Dawn',icon:'◎',type:'def',cost:2,text:'Gain 14 block.',play:s=>{s.p.block+=14;log('Aegis of Dawn: +14 block.')}},
+  focus:{name:'Astral Focus',icon:'✧',type:'skill',cost:1,text:'Draw 2 cards.',play:s=>{draw(s,2);log('Astral Focus: drew 2 cards.')}},
+  surge:{name:'Solar Surge',icon:'☀',type:'skill',cost:0,text:'Gain 1 energy.',play:s=>{s.energy+=1;log('Solar Surge: +1 energy.')}},
+  mend:{name:'Moonlight Mend',icon:'☾',type:'skill',cost:1,text:'Heal 5 HP.',play:s=>{s.p.hp=Math.min(s.p.max,s.p.hp+5);log('Moonlight Mend: healed 5 HP.')}},
+  empower:{name:'Gravity Well',icon:'⬤',type:'skill',cost:1,text:'Gain 2 Strength for this fight.',play:s=>{s.p.str+=2;log('Gravity Well: +2 Strength.')}},
+  nova:{name:'Supernova',icon:'✺',type:'atk',cost:3,text:'Deal 22 damage. Exhaust.',exhaust:true,play:s=>damage(s,22)},
+  comet:{name:'Twin Comets',icon:'☄☄',type:'atk',cost:1,text:'Deal 4 damage twice.',play:s=>{damage(s,4);damage(s,4)}},
+};
+const GUARDIANS=[
+  {name:'☄ Comet Warden',role:'Guardian of the first gate',hp:30,moves:[['attack',7],['attack',9],['block',8]]},
+  {name:'♆ Tide Leviathan',role:'It remembers every drowned map',hp:42,moves:[['attack',9],['block',10],['attack',12]]},
+  {name:'♄ Ring Shepherd',role:'Herder of stray moons',hp:54,moves:[['attack',11],['attack',8],['buff',3]]},
+  {name:'♇ Pale Astronomer',role:'He has already seen your ending',hp:66,moves:[['attack',13],['block',12],['attack',10]]},
+  {name:'✺ The Final Constellation',role:'The map that maps you back',hp:84,moves:[['attack',15],['buff',3],['attack',12],['block',14]]},
+];
+let S;
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function newGame(){
+  S={round:0,energy:3,over:false,reward:false,
+     p:{hp:42,max:42,block:0,str:0},
+     deck:['strike','strike','strike','strike','guard','guard','guard','heavy','focus','surge'],
+     drawPile:[],hand:[],discard:[]};
+  startFight(); log('The expedition begins. Chart a path through five guardians.');
+}
+function startFight(){
+  const g=GUARDIANS[S.round];
+  S.e={name:g.name,role:g.role,hp:g.hp,max:g.hp,block:0,buff:0,moves:g.moves,mi:0};
+  S.p.block=0;S.p.str=0;S.energy=3;S.reward=false;
+  S.drawPile=shuffle([...S.deck]);S.hand=[];S.discard=[];
+  draw(S,5);render();
+}
+function draw(s,n){for(let i=0;i<n;i++){if(!s.drawPile.length){s.drawPile=shuffle(s.discard);s.discard=[]}if(s.drawPile.length)s.hand.push(s.drawPile.pop())}}
+function damage(s,amount){
+  let d=amount+s.p.str;
+  const absorbed=Math.min(s.e.block,d);s.e.block-=absorbed;d-=absorbed;
+  s.e.hp-=d;log(`Dealt ${d} damage${absorbed?` (${absorbed} blocked)`:''}.`);
+  if(s.e.hp<=0)winFight();
+}
+function intentText(){
+  const [kind,v]=S.e.moves[S.e.mi%S.e.moves.length];
+  if(kind==='attack')return `Intent: ⚔ attack for ${v+S.e.buff}`;
+  if(kind==='block')return `Intent: 🛡 gain ${v} block`;
+  return `Intent: ▲ grow stronger (+${v} attack)`;
+}
+function playCard(idx){
+  if(S.over||S.reward)return;
+  const id=S.hand[idx],c=CARDS[id];
+  if(c.cost>S.energy)return;
+  S.energy-=c.cost;S.hand.splice(idx,1);
+  c.play(S);
+  if(!c.exhaust)S.discard.push(id);
+  render();
+}
+function endTurn(){
+  if(S.over||S.reward)return;
+  S.discard.push(...S.hand);S.hand=[];
+  const [kind,v]=S.e.moves[S.e.mi%S.e.moves.length];S.e.mi++;
+  if(kind==='attack'){
+    let d=v+S.e.buff;const absorbed=Math.min(S.p.block,d);S.p.block-=absorbed;d-=absorbed;
+    S.p.hp-=d;log(`${S.e.name} attacks for ${d}${absorbed?` (${absorbed} blocked)`:''}.`);
+  }else if(kind==='block'){S.e.block+=v;log(`${S.e.name} gains ${v} block.`)}
+  else{S.e.buff+=v;log(`${S.e.name} grows stronger (+${v} attack).`)}
+  if(S.p.hp<=0){S.over=true;showBanner('🌑 The constellation fades… your map ends here. Restart and chart it again.');render();return}
+  S.p.block=0;S.energy=3;draw(S,5);render();
+}
+function winFight(){
+  if(S.round>=GUARDIANS.length-1){S.over=true;showBanner('🏆 You charted the Final Constellation. The stars have a new map — yours.');render();return}
+  S.reward=true;
+  const pool=Object.keys(CARDS).filter(id=>!['strike','guard'].includes(id));
+  const picks=shuffle([...pool]).slice(0,3);
+  S.picks=picks;
+  log(`${S.e.name} falls. Choose a reward card to add to your deck.`);
+  render();
+}
+function pickReward(id){
+  S.deck.push(id);S.p.hp=Math.min(S.p.max,S.p.hp+6);S.round++;
+  log(`Added ${CARDS[id].name} to your deck and rested (+6 HP).`);
+  hideBanner();startFight();
+}
+function showBanner(t){const b=document.getElementById('banner');b.textContent=t;b.style.display='block'}
+function hideBanner(){document.getElementById('banner').style.display='none'}
+const logs=[];
+function log(t){logs.unshift(t);if(logs.length>6)logs.pop()}
+function render(){
+  document.getElementById('round').textContent=`${S.round+1} / 5`;
+  document.getElementById('energy').textContent=S.energy;
+  document.getElementById('deckn').textContent=S.deck.length;
+  document.getElementById('php').style.width=Math.max(0,S.p.hp/S.p.max*100)+'%';
+  document.getElementById('ehp').style.width=Math.max(0,S.e.hp/S.e.max*100)+'%';
+  document.getElementById('phpt').textContent=`${Math.max(0,S.p.hp)} / ${S.p.max}`;
+  document.getElementById('ehpt').textContent=`${Math.max(0,S.e.hp)} / ${S.e.max}`;
+  document.getElementById('pblock').textContent=S.p.block;
+  document.getElementById('pstr').textContent=S.p.str;
+  document.getElementById('eblock').textContent=S.e.block;
+  document.getElementById('ename').textContent=S.e.name;
+  document.getElementById('erole').textContent=S.e.role;
+  document.getElementById('intent').textContent=S.over?'':intentText();
+  const hand=document.getElementById('hand');hand.innerHTML='';
+  const cards=S.reward?S.picks:S.hand;
+  cards.forEach((id,i)=>{
+    const c=CARDS[id];const b=document.createElement('button');
+    b.className='card '+c.type;
+    b.innerHTML=`<div class="cost">${c.cost}</div><div class="icon">${c.icon}</div><h3>${c.name}</h3><p>${c.text}</p>${S.reward?'<p><b>Click to draft</b></p>':''}`;
+    b.disabled=!S.reward&&(c.cost>S.energy||S.over);
+    b.onclick=()=>S.reward?pickReward(id):playCard(i);
+    hand.appendChild(b);
+  });
+  document.getElementById('end').disabled=S.over||S.reward;
+  document.getElementById('log').innerHTML=logs.map(t=>`<div>${t}</div>`).join('');
+}
+document.getElementById('end').onclick=endTurn;
+document.getElementById('restart').onclick=()=>{logs.length=0;hideBanner();newGame()};
+newGame();
+</script>
+</body>
+</html>
